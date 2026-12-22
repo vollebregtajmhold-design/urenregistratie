@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Urenregistratie | v2026-12-22 10:00 Mobiel</title>
+<title>Urenregistratie | v2026-12-22 13:00 Mobiel</title>
 <script>
 // Weergave van uren: standaard 1 decimaal, maar 2 decimalen als dat nodig is (bijv. kwartieren: 0,25 / 7,75)
 (function(){const orig=Number.prototype.toFixed;Number.prototype.toFixed=function(d){if(d===1){const v=Number(this);if(isFinite(v)){const r2=Math.round(v*100)/100;if(Math.abs(r2*10-Math.round(r2*10))>1e-9)return orig.call(r2,2);}}return orig.call(this,d);};})();
@@ -541,7 +541,7 @@ function appDialoog(tekst,metAnnuleren){return new Promise(res=>{
 });}
 const vraag=t=>appDialoog(t,true), melding=t=>appDialoog(t,false);
 window.saveEntry=async function(){
-  const datum=val('u-datum');if(!datum){showErr('u-err',t('err_datum'));return;}if(isLocked(datum)){showErr('u-err',t('err_definitief'));return;}{const ach=window._achterstand||[];if(ach.length&&!ach.includes(datum)){const T=ACHT[hrTaalM()]||ACHT.nl;showErr('u-err','\u26D4 '+T.melding);await melding(T.melding);return;}}hideEl('u-err');
+  const datum=val('u-datum');if(!datum){showErr('u-err',t('err_datum'));return;}if(isLocked(datum)){showErr('u-err',t('err_definitief'));return;}{const ach=window._achterstand||[];if(ach.length&&datum!==ach[0]){const T=ACHT[hrTaalM()]||ACHT.nl;showErr('u-err','\u26D4 '+T.melding);await melding(T.melding);return;}}hideEl('u-err');
   const rec={naam:me.name,datum,aanvang:val('u-aanvang'),einde:val('u-einde'),gewerkt:parseFloat(val('u-gewerkt'))||0,ziek:parseFloat(val('u-ziek'))||0,dokter:parseFloat(val('u-dokter'))||0,snip:parseFloat(val('u-snip'))||0,vrij:parseFloat(val('u-vrij'))||0,opmerking:val('u-opmerking')||'',teelten:Array.from(document.querySelectorAll('.u-teelt:checked')).map(c=>c.value),locatie:getLocatie(),extraPauze:extraPauzeMinuten()};
   // Gewerkte uren zonder teelt: waarschuwen en niet opslaan
   if(rec.gewerkt>0&&!rec.teelten.length){showErr('u-err','\u26A0\uFE0F Je hebt gewerkte uren ingevuld, maar geen teelt aangevinkt. Vink de teelt aan waarin je het meest hebt gewerkt.');await melding('Let op: de teelt is niet ingevuld.\n\nVink de teelt aan waarin je het meest hebt gewerkt en sla daarna op.');document.getElementById('teelt-keuze')?.scrollIntoView({block:'center'});return;}
@@ -796,9 +796,9 @@ function showSnipperBanner(){
   banner.style.display='block';
 }
 const ACHT={
- nl:{titel:'Eerst deze dagen invullen',tekst:'Deze dagen zijn ouder dan 6 dagen en nog niet ingevuld. Vul ze eerst in. Daarna kun je verder.',melding:'Vul eerst de oude dagen in. Daarna kun je verder.'},
- en:{titel:'Fill in these days first',tekst:'These days are older than 6 days and still empty. Fill them in first. Then you can continue.',melding:'Please fill in the old days first. Then you can continue.'},
- pl:{titel:'Najpierw uzupełnij te dni',tekst:'Te dni są starsze niż 6 dni i nie są uzupełnione. Najpierw je wpisz. Potem możesz kontynuować.',melding:'Najpierw uzupełnij stare dni. Potem możesz kontynuować.'}};
+ nl:{titel:'Eerst deze dagen invullen',tekst:'Deze dagen zijn nog niet ingevuld. Vul eerst de oudste dag in. Daarna de volgende.',melding:'Vul eerst de oudste dag in. Daarna kun je verder.'},
+ en:{titel:'Fill in these days first',tekst:'These days are still empty. Fill in the oldest day first. Then the next one.',melding:'Please fill in the oldest day first. Then you can continue.'},
+ pl:{titel:'Najpierw uzupełnij te dni',tekst:'Te dni nie są jeszcze uzupełnione. Najpierw wpisz najstarszy dzień. Potem następny.',melding:'Najpierw uzupełnij najstarszy dzień. Potem możesz kontynuować.'}};
 function checkVergeten(){
   const banner=document.getElementById('vergeten-banner');
   if(!banner)return;
@@ -818,15 +818,14 @@ function checkVergeten(){
       ontbrekend.push(ds);
     }
   }
-  // Achterstand: werkdagen ouder dan 6 dagen die nog niet zijn ingevuld (max 30 dagen terug, vanaf je eerste invulling)
+  // Achterstand: werkdagen vóór vandaag die nog niet zijn ingevuld (max 30 dagen terug, vanaf je eerste invulling). Altijd eerst de oudste.
   const lds=dt=>dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
   const mijn=allEntries.filter(e=>e.naam===me.name).map(e=>e.datum).sort();
   const achter=[];
   if(mijn.length&&!me.losseKracht&&!me.nulUrenContract){
-    const grens=minDate();
-    for(let d=30;d>=7;d--){
+    for(let d=30;d>=1;d--){
       const dag=new Date();dag.setDate(dag.getDate()-d);const ds=lds(dag);
-      if(ds>=grens||ds<mijn[0])continue;
+      if(ds<mijn[0])continue;
       try{if(isFeestdag(new Date(ds+'T12:00:00')))continue;}catch(e){}
       if(feestdagSet.has(ds))continue;
       if(vrijStatus(mijnVrijeDagen[ds])==='goedgekeurd')continue;
@@ -839,11 +838,11 @@ function checkVergeten(){
   const inpD=document.getElementById('u-datum');if(inpD)inpD.min=achter.length?achter[0]:minDate();
   if(achter.length){
     const T=ACHT[hrTaalM()]||ACHT.nl;
-    const kn=achter.map(ds=>{const lbl=new Date(ds+'T12:00:00').toLocaleDateString(hrTaalM()==='pl'?'pl-PL':hrTaalM()==='en'?'en-GB':'nl-NL',{weekday:'short',day:'numeric',month:'short'});return `<button onclick="alsnog('${ds}')" style="background:#A6362A;color:#fff;border:none;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;font-weight:600;white-space:nowrap">${lbl}</button>`;}).join('');
+    const kn=achter.map(ds=>{const lbl=new Date(ds+'T12:00:00').toLocaleDateString(hrTaalM()==='pl'?'pl-PL':hrTaalM()==='en'?'en-GB':'nl-NL',{weekday:'short',day:'numeric',month:'short'});return `<button onclick="alsnog('${achter[0]}')" style="background:${ds===achter[0]?'#A6362A':'#C9A9A4'};color:#fff;border:none;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;font-weight:600;white-space:nowrap">${lbl}</button>`;}).join('');
     banner.innerHTML=`<div style="background:#FBE2DE;border:2px solid #A6362A;border-radius:8px;padding:10px 12px;margin-bottom:1rem;font-size:13px;color:#A6362A"><div style="font-weight:700;font-size:14px;margin-bottom:4px">\u26D4 ${T.titel}</div><div style="margin-bottom:8px">${T.tekst}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${kn}</div></div>`;
     banner.style.display='block';
     const cur=inpD?inpD.value:'';
-    if(inpD&&!achter.includes(cur)){inpD.value=achter[0];if(typeof window.onDatumChange==='function')window.onDatumChange();}
+    if(inpD&&cur!==achter[0]){inpD.value=achter[0];if(typeof window.onDatumChange==='function')window.onDatumChange();}
     return;
   }
   if(!ontbrekend.length){banner.style.display='none';return;}
@@ -1287,7 +1286,7 @@ window.renderVrijeDagen=async function(){
   }
 };;
 window.onDatumChange=function(){
-  {const ach=window._achterstand||[];const dv=val('u-datum');if(ach.length&&!ach.includes(dv)){setVal('u-datum',ach[0]);const T=ACHT[hrTaalM()]||ACHT.nl;if(dv)melding(T.melding);}}
+  {const ach=window._achterstand||[];const dv=val('u-datum');if(ach.length&&dv!==ach[0]){setVal('u-datum',ach[0]);const T=ACHT[hrTaalM()]||ACHT.nl;if(dv)melding(T.melding);}}
   const datum=val('u-datum');const locked=isLocked(datum);
   document.getElementById('lock-notice').style.display=locked?'block':'none';
   ['u-aanvang','u-einde','u-gewerkt','u-ziek','u-dokter','u-snip','u-vrij','u-opmerking'].forEach(id=>document.getElementById(id).disabled=locked);
@@ -1573,7 +1572,7 @@ window.toonSnipUitleg=function(){
 
 init();
 </script>
-<div style="text-align:center;font-size:10px;color:#888;padding:4px">v2026-12-22 10:00 Mobiel</div>
+<div style="text-align:center;font-size:10px;color:#888;padding:4px">v2026-12-22 13:00 Mobiel</div>
 <!-- Klikhulp: roze stip toont alle klikbare plekken; klik op een puntje voor uitleg -->
 <style>
 #kh-knop{width:22px;height:22px;border-radius:50%;background:#E8007D;border:3px solid #fff;box-shadow:0 0 0 2px #E8007D,0 2px 6px rgba(0,0,0,.25);cursor:pointer;flex-shrink:0;padding:0;margin:0 10px}
